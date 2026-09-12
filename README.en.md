@@ -4,7 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Claude Code Skill](https://img.shields.io/badge/Claude%20Code-Skill-blue)](https://claude.ai)
-[![Version](https://img.shields.io/badge/version-0.3.0-green)]()
+[![Version](https://img.shields.io/badge/version-0.4.0-green)]()
 
 [中文](README.md) | [Deutsch](README.de.md)
 
@@ -22,14 +22,14 @@ synthon is the industry intelligence layer on top of [academic-search](https://g
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│                    synthon v0.3.0                        │
+│                    synthon v0.4.0                        │
 │          Industry Intelligence Layer                     │
 │                                                         │
 │  W1-W3     W4-W5    W6-W8        W9-W12                │
 │  Literature PDF      Enterprise   Investment            │
 │  Search    Pipeline  Intelligence Research              │
 │  ───────   ────────  ───────────  ────────────          │
-│  OpenAlex  PyMuPDF   Sogou        AKShare               │
+│  OpenAlex  PyMuPDF   Google CDP   AKShare               │
 │  GS CDP    Dedup     Patents      SEC EDGAR             │
 │  CNKI CDP  Scraping  AI+Industry  Supply Chain          │
 │                      (7 domains)  Regulations           │
@@ -85,7 +85,7 @@ Just ask Claude Code — synthon activates automatically:
 | W4 | **PyMuPDF** | Annual report / patent full-text extraction, handles 500+ pages |
 | W5 | **Merge & Dedup** | Three-source dedup (DOI > title > title+year) |
 | W5b | **Annual Report Scraping** | A-share (Eastmoney) / HKEX / SEC EDGAR batch download, 4-path fallback |
-| W6 | **Sogou Enterprise Search** | Chinese company news, industry dynamics, university partnerships |
+| W6 | **Enterprise Search (Google/Baidu CDP)** | Chinese company news, industry dynamics, university partnerships via CDP browser |
 | W7 | **Patent Search** | Google Patents CDP + CNKI patent database |
 | W8 | **AI + Industry** | 7 sub-domains: materials · pharma · chemical · energy · agriculture · cosmetics · investment |
 
@@ -108,10 +108,10 @@ Just ask Claude Code — synthon activates automatically:
 |------|------|:---:|
 | 📚 Academic Literature | OpenAlex + GS + CNKI → 3-source dedup | ✅ 19 scenarios |
 | 📄 Industrial PDFs | PyMuPDF → structured financials | ✅ 2 annual reports |
-| 🏭 Market & Capacity | Sogou + annual reports + government sites | ✅ 3 enterprises |
+| 🏭 Market & Capacity | Google CDP + annual reports + government sites | ✅ 3 enterprises |
 | 🔬 Patents | Google Patents CDP + CNKI patent DB | ✅ W7 pipeline |
 | 📏 Standards & Regulations | 10 regulatory bodies × 6 domain matrices | ✅ W10 pipeline |
-| 🔗 Supply Chain | UN Comtrade + Sogou + annual reports | ✅ PU resin chain |
+| 🔗 Supply Chain | UN Comtrade + Google CDP + annual reports | ✅ PU resin chain |
 | 🤖 AI + Industry | 7 sub-branches across all industries | ✅ W8 pipeline |
 | 💰 Investment | AKShare + SEC EDGAR + HKEX CDP | ✅ 3 A-share companies |
 | 🏗️ Industrial Clusters | 13 parks across 7 countries | ✅ W12 reference |
@@ -130,7 +130,7 @@ Every workflow validated against real data:
 | 5 | PHA industry panorama | 85 hits | Literature + market + degradation standards |
 | 6 | AI + polymer materials design | 291 hits | Cross-domain ML frontier mapping |
 | 11 | Biopharma industry panorama | 41 papers | CHO/purification/CGT/CDMO |
-| 14 | Sogou enterprise search | 3 companies | Chinese enterprise news pipeline |
+| 14 | Enterprise search (Google/Baidu CDP) | 3 companies | Chinese enterprise news pipeline |
 | 17 | Solid-state battery landscape | Lit + news | Academic + industry cross-validation |
 | 18 | Alternative protein market | Academic + invest | Food tech multi-dimension |
 | 19 | Active peptide cosmetics ingredients | Lit + enterprise | Cosmetics raw material pipeline |
@@ -141,7 +141,7 @@ Full 19 validated scenarios in [SKILL.md](SKILL.md).
 
 ## Traps & Pitfalls
 
-53 documented traps across 16 categories — each with root cause and fix. Industry research breaks in predictable ways. These are the ones we've already documented and solved:
+59 documented traps across 18 categories — each with root cause and fix. Industry research breaks in predictable ways. These are the ones we've already documented and solved:
 
 | Top traps |
 |------|
@@ -150,7 +150,8 @@ Full 19 validated scenarios in [SKILL.md](SKILL.md).
 | CNKI + VPN = HTTP 418 (direct connection only) |
 | AKShare column names drift between versions |
 | Eastmoney PDF API returns empty (multi-path fallback) |
-| Sogou CSS selector class variants |
+| Sogou deprecated — anti-bot CAPTCHA (use Google/Baidu CDP) |
+| Semantic Scholar 1 req/s cumulative limit (serial + batch API) |
 
 Full catalog → [traps-catalog.md](references/traps-catalog.md)
 
@@ -189,8 +190,10 @@ bash ~/.claude/skills/synthon/scripts/check-env.sh
 | Source | Access from China | Method |
 |--------|:---:|------|
 | OpenAlex | ✅ Direct | `curl` REST API |
-| Sogou | ✅ Direct | `curl` HTML extraction |
+| Semantic Scholar | ✅ Direct | `curl` REST API (1 req/s hard limit) |
+| Baidu | ✅ Direct (**NO VPN!**) | CDP browser |
 | CNKI | ✅ Direct (**NO VPN!**) | CDP browser |
+| Google Search | 🚧 VPN required | CDP browser |
 | Google Scholar | 🚧 VPN required | CDP browser + proxy |
 | Google Patents | 🚧 VPN required | CDP browser + proxy |
 | SEC EDGAR | 🚧 VPN required | `secedgar` library |
@@ -204,7 +207,7 @@ bash ~/.claude/skills/synthon/scripts/check-env.sh
 |------|------|
 | [academic-search](https://github.com/coeus-io/academic-search) | CDP infrastructure this skill builds on |
 | [SKILL.md](SKILL.md) | Full skill definition & workflow reference |
-| [traps-catalog.md](references/traps-catalog.md) | 53 documented traps (16 categories) |
+| [traps-catalog.md](references/traps-catalog.md) | 59 documented traps (18 categories) |
 
 ---
 
@@ -214,4 +217,4 @@ MIT — [LICENSE](LICENSE)
 
 ---
 
-*synthon v0.3.0 · Built on academic-search · Chemical / Materials / Biopharma / Supply Chain / Investment — 12-Dimension Industry Deep Research Engine*
+*synthon v0.4.0 · Built on academic-search · Chemical / Materials / Biopharma / Supply Chain / Investment — 12-Dimension Industry Deep Research Engine*

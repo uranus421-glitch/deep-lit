@@ -8,7 +8,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Claude Code Skill](https://img.shields.io/badge/Claude%20Code-Skill-blue)](https://claude.ai)
-[![Version](https://img.shields.io/badge/version-0.3.0-green)]()
+[![Version](https://img.shields.io/badge/version-0.4.0-green)]()
 
 [English](README.en.md) | [中文](README.md) | [Deutsch](README.de.md)
 
@@ -30,14 +30,14 @@ In der organischen Chemie ist ein **Synthon** die kleinste Struktureinheit, die 
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│                    synthon v0.3.0                        │
+│                    synthon v0.4.0                        │
 │          Industry Intelligence Layer / 产业情报层         │
 │                                                         │
 │  W1-W3     W4-W5    W6-W8        W9-W12                │
 │  Literature PDF      Enterprise   Investment            │
 │  Search    Pipeline  Intelligence Research              │
 │  ───────   ────────  ───────────  ────────────          │
-│  OpenAlex  PyMuPDF   Sogou        AKShare               │
+│  OpenAlex  PyMuPDF   Google CDP   AKShare               │
 │  GS CDP    Dedup     Patents      SEC EDGAR             │
 │  CNKI CDP  Scraping  AI+Industry  Supply Chain          │
 │                      (7 domains)  Regulations           │
@@ -99,7 +99,7 @@ Just ask Claude Code any of these — synthon activates automatically:
 | W4 | **PyMuPDF** | Annual report / patent full-text extraction, 500+ pages | 年报/专利全文提取，支持 500+ 页 |
 | W5 | **Merge & Dedup** | Three-source dedup (DOI > title > title+year) | 三源文献去重合并 |
 | W5b | **Annual Report Scraping** | A-share (Eastmoney) / HKEX / SEC EDGAR batch download | A股/港股/美股年报批量下载，4路径降级 |
-| W6 | **Sogou Enterprise Search** | Chinese company news, industry dynamics via curl | 搜狗企业新闻/行业动态，curl 直连 |
+| W6 | **Enterprise Search (Google/Baidu CDP)** | Chinese company news, industry dynamics via CDP browser | 企业新闻/行业动态：Google CDP（需VPN）+ Baidu CDP（直连） |
 | W7 | **Patent Search** | Google Patents CDP + CNKI patent database | 专利检索：技术路线/竞争格局 |
 | W8 | **AI + Industry** | 7 sub-domains: materials · pharma · chemical · energy · agriculture · cosmetics · investment | AI+7大产业：材料/制药/化工/能源/农业/化妆品/投资 |
 
@@ -126,10 +126,10 @@ Just ask Claude Code any of these — synthon activates automatically:
 |------|------|:---:|
 | 📚 Academic Literature | OpenAlex + GS + CNKI → 3-source dedup | ✅ 19 scenarios |
 | 📄 Industrial PDFs | PyMuPDF → structured financials | ✅ 2 annual reports |
-| 🏭 Market & Capacity | Sogou + annual reports + government sites | ✅ 3 enterprises |
+| 🏭 Market & Capacity | Google CDP + annual reports + government sites | ✅ 3 enterprises |
 | 🔬 Patents | Google Patents CDP + CNKI patent DB | ✅ W7 pipeline |
 | 📏 Standards & Regulations | 10 regulatory bodies × 6 domain matrices | ✅ W10 pipeline |
-| 🔗 Supply Chain | UN Comtrade + Sogou + annual reports | ✅ PU resin chain |
+| 🔗 Supply Chain | UN Comtrade + Google CDP + annual reports | ✅ PU resin chain |
 | 🤖 AI + Industry | 7 sub-branches (materials/pharma/energy/agri/cosmetics/investment/chemical) | ✅ W8 pipeline |
 | 💰 Investment | AKShare + SEC EDGAR + HKEX CDP | ✅ 3 A-share companies |
 | 🏗️ Industrial Clusters | 13 parks across 7 countries | ✅ W12 reference table |
@@ -150,7 +150,7 @@ Every workflow validated against real data. Every workflow wurde gegen reale Dat
 | 5 | PHA industry panorama | 85 hits | Literature + market + degradation standards |
 | 6 | AI + polymer materials design | 291 hits | Cross-domain ML frontier mapping |
 | 11 | Biopharma industry panorama | 41 papers | CHO/purification/CGT/CDMO |
-| 14 | Sogou enterprise search validation | 3 companies | Chinese enterprise news pipeline |
+| 14 | Enterprise search validation (Google/Baidu CDP) | 3 companies | Chinese enterprise news pipeline |
 | 17 | Solid-state battery landscape | Lit + news | Academic + industry cross-validation |
 | 18 | Alternative protein market | Academic + investment | Food tech multi-dimension |
 | 19 | Active peptide cosmetics ingredients | Lit + enterprise | Cosmetics raw material pipeline |
@@ -163,11 +163,11 @@ Full 19 validated scenarios in [SKILL.md](SKILL.md).
 
 ## Traps & Pitfalls / 陷阱速查 / Fallen
 
-53 documented traps across 16 categories — each with root cause and fix. Because industry research breaks in predictable ways.
+59 documented traps across 18 categories — each with root cause and fix. Because industry research breaks in predictable ways.
 
-53 个已编目陷阱（16 类），每个附带根因和修复方案。产业研究的坑，有人替你踩过了。
+59 个已编目陷阱（18 类），每个附带根因和修复方案。产业研究的坑，有人替你踩过了。
 
-53 katalogisierte Fallen (16 Kategorien) mit Ursache und Lösung. Die Fallstricke der Industrieforschung sind vorhersehbar — und dokumentiert.
+59 katalogisierte Fallen (18 Kategorien) mit Ursache und Lösung. Die Fallstricke der Industrieforschung sind vorhersehbar — und dokumentiert.
 
 | Top traps / 高频陷阱 |
 |------|
@@ -176,7 +176,8 @@ Full 19 validated scenarios in [SKILL.md](SKILL.md).
 | CNKI + VPN = HTTP 418 (direct only) |
 | AKShare column names drift between versions |
 | Eastmoney PDF API returns empty (multi-path fallback) |
-| Sogou CSS selector class variants |
+| Sogou deprecated — anti-bot CAPTCHA (use Google/Baidu CDP) |
+| Semantic Scholar 1 req/s cumulative limit (serial + batch API) |
 
 Full catalog → [traps-catalog.md](references/traps-catalog.md)
 
@@ -215,8 +216,10 @@ bash ~/.claude/skills/synthon/scripts/check-env.sh
 | Source | Access from China | Method |
 |--------|:---:|------|
 | OpenAlex | ✅ Direct | `curl` REST API |
-| Sogou | ✅ Direct | `curl` HTML extraction |
+| Semantic Scholar | ✅ Direct | `curl` REST API (1 req/s hard limit) |
+| Baidu | ✅ Direct (**NO VPN!**) | CDP browser |
 | CNKI | ✅ Direct (**NO VPN!**) | CDP browser |
+| Google Search | 🚧 VPN required | CDP browser |
 | Google Scholar | 🚧 VPN required | CDP browser + proxy |
 | Google Patents | 🚧 VPN required | CDP browser + proxy |
 | SEC EDGAR | 🚧 VPN required | `secedgar` library |
@@ -230,7 +233,7 @@ bash ~/.claude/skills/synthon/scripts/check-env.sh
 |------|------|
 | [academic-search](https://github.com/coeus-io/academic-search) | CDP infrastructure this skill builds on |
 | [SKILL.md](SKILL.md) | Full skill definition & workflow reference |
-| [traps-catalog.md](references/traps-catalog.md) | 53 documented traps (16 categories) |
+| [traps-catalog.md](references/traps-catalog.md) | 59 documented traps (18 categories) |
 
 ---
 
@@ -240,4 +243,4 @@ MIT — [LICENSE](LICENSE)
 
 ---
 
-*synthon v0.3.0 · Built on academic-search · 化工 / 材料 / 生物制药 / 产业链 / 投资 — 12维产业深度研究引擎*
+*synthon v0.4.0 · Built on academic-search · 化工 / 材料 / 生物制药 / 产业链 / 投资 — 12维产业深度研究引擎*

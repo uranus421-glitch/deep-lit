@@ -27,7 +27,7 @@ description: |
   industrial park, chemical park, high-tech zone, 产业园, 化工区, 高新区,
   AI+制药, AI+化工, AI+能源, AI+材料, 精细化工, 农用化学品, 能源材料, 食品科技, 化妆品原料
 metadata:
-  version: "0.3.0"
+  version: "0.4.0"
   depends-on: ["academic-search"]
 ---
 
@@ -56,15 +56,45 @@ Auf `academic-search` für CDP-Infrastruktur aufgebaut. Geht über Literatur hin
 | Source / Quelle / 源 | Access / Zugang / 访问 | Method / Methode / 方法 |
 |--------|--------|--------|
 | OpenAlex | ✅ Direct / Direkt / 直连 | `curl` REST API |
+| Semantic Scholar | ✅ Direct / Direkt / 直连 | `curl` REST API — **1 req/s hard limit** |
 | CNKI 知网 | ✅ Direct (NO VPN!) / Direkt (KEIN VPN!) / 直连 | CDP browser |
+| Baidu 百度 | ✅ Direct (NO VPN!) / 直连 | CDP browser — first choice for pure-Chinese entity verification |
+| Google Search | ❌ VPN required / VPN erforderlich / 需 VPN | CDP browser (curl gets `<noscript>` redirect) |
 | Google Scholar | ❌ VPN required / VPN erforderlich / 需 VPN | CDP + manual fallback |
 | Overseas sites / Ausländische Seiten / 海外站 | ❌ VPN required / VPN erforderlich / 需 VPN | `curl --proxy socks5h://127.0.0.1:10808` |
 
 **⚠️ CNKI must NOT use VPN / CNKI 禁止 VPN / CNKI darf KEIN VPN verwenden** — VPN triggers HTTP 418 anti-bot.
 
+**⚠️ VPN directions are opposite / VPN 方向相反**: CNKI + Baidu need VPN **OFF**; Google (Search/Scholar/Patents) needs VPN **ON**. For mixed targets, work in phases: VPN off → CNKI/Baidu, then VPN on → Google.
+
+**⚠️ Dead system proxy / 系统代理指向失效 VPN**: if the OS system proxy points to a stopped VPN, CDP Chrome cannot reach direct-connection sites — launch Chrome with `--no-proxy-server` (plus an isolated `--user-data-dir`) for Baidu/CNKI sessions.
+
 ### International Users / 国际用户 / Internationale Nutzer
 
 All sources directly accessible. / 所有源可直接访问。 / Alle Quellen direkt zugänglich.
+
+---
+
+## Hard Rules / 硬性规则 / Strikte Regeln
+
+### 🔴 Semantic Scholar rate limit — 1 req/s cumulative
+
+> **1 request per second, cumulative across ALL endpoints** (search, paper detail, citations, authors share one quota).
+
+1. Send **1 request at a time** — never `curl ... & curl ... & wait`
+2. **≥ 2 s between requests** (1 s safety buffer for clock skew)
+3. **Prefer batch API** (`/paper/batch`) — 1 request replaces N searches
+4. **On HTTP 429 → wait ≥ 15 s** before retrying — the session quota has been reset
+5. API key via `x-api-key` header when available
+
+### 🔴 CDP Chinese encoding — two iron rules
+
+| # | Rule | ✅ Correct | ❌ Wrong |
+|---|------|-----------|---------|
+| 1 | Sending Chinese to CDP `eval` | Python `urllib.request` + `.encode('utf-8')` | `curl -d` on Windows (mangles to U+FFFD) |
+| 2 | Extracting Chinese from CDP | `document.querySelector(...)?.innerText` (plain text → single JSON layer) | `JSON.stringify(...)` inside eval (double-encoded → garbled) |
+
+Also: navigate search pages by URL (encode Chinese with `urllib.parse.quote`) instead of filling input boxes — avoids extra CAPTCHAs.
 
 ---
 
@@ -76,8 +106,9 @@ User Request / 用户需求 / Benutzeranfrage
 ├─ "high-citation reviews" / "高引综述" → W2: GS CDP (VPN required / 需VPN)
 ├─ "CNKI" / "知网" / "学位论文" → W3: CNKI CDP (NO VPN! / 禁止VPN!)
 ├─ "annual report" / "年报" / "招股书" → W4: PyMuPDF + W5b: Batch Scraping
-├─ "market" / "市场" / "产能" → W6: Sogou Enterprise Search + W1 OpenAlex
-├─ "company news" / "企业新闻" / "合作" → W6: Sogou Enterprise Search
+├─ "market" / "市场" / "产能" → W6: Google CDP Enterprise Search + W1 OpenAlex
+├─ "company news" / "企业新闻" / "合作" → W6: Google CDP Enterprise Search
+├─ "Chinese entity verify" / 中文企业/人物/地方核实 → W6: Baidu CDP (direct, NO VPN)
 ├─ "patents" / "专利" → W7: Patent Search
 ├─ "AI+materials" / "AI+材料" / "AI+医药" / "AI+化工" → W8: AI + All Industries
 ├─ "investment" / "IPO" / "M&A" / "投资" → W9: Investment Research
@@ -85,7 +116,7 @@ User Request / 用户需求 / Benutzeranfrage
 ├─ "supply chain" / "产业链" → W11: Supply Chain Mapping
 ├─ "industrial park" / "产业园" / "化工区" / "高新区" / "产业聚集" → W12: Industrial Clusters & Parks
 │
-├─ 🏭 化工/材料 → W1→W2→W3 merge | W6 Sogou | W7 专利 | W12 化工园区
+├─ 🏭 化工/材料 → W1→W2→W3 merge | W6 Google CDP | W7 专利 | W12 化工园区
 │   示例: BASF, Dow, DuPont, Evonik, Covestro, 万华化学, 恒力石化
 ├─ 🧬 生物制药+生物技术 → Upstream/Downstream/Analytics/CGT/Industrial biotech/CDMO
 │   示例: Roche, Novartis, Pfizer, Genomatica, Ginkgo Bioworks, 恒瑞医药, 百济神州, 药明生物
@@ -117,7 +148,7 @@ Kein CDP erforderlich. Kein API-Schlüssel. Keine Ratenbegrenzung.
 
 ```bash
 curl -s "https://api.openalex.org/works?filter=title_and_abstract.search:KEYWORD,publication_year:2023-2026&sort=cited_by_count:desc&per_page=20&select=id,doi,title,publication_date,cited_by_count,authorships,open_access" \
-  -H "User-Agent: synthon/0.3.0 (mailto:your@email.com)" \
+  -H "User-Agent: synthon/0.4.0 (mailto:your@email.com)" \
   -o /tmp/oa_results.json
 ```
 
@@ -243,7 +274,7 @@ A股(东方财富/巨潮) / 港股(披露易) / 美股(SEC EDGAR) 年报批量�
 
 | Market / 市场 | Tool / 工具 | Method / 方法 | Notes / 说明 |
 |------|------|------|------|
-| A-share / A股 | Eastmoney API (list) → Sogou/CDP (download) | `requests` + 4-path fallback | 东方财富API稳定列公告，PDF下载需降级链路 |
+| A-share / A股 | Eastmoney API (list) → Google/Baidu CDP (download) | `requests` + 4-path fallback | 东方财富API稳定列公告，PDF下载需降级链路 |
 | HKEX / 港股 | HKEX披露易 + Selenium | CDP browser | JS渲染SPA，需CDP |
 | US / ADR / 美股 | secedgar v0.6+ | `CompanyFilings` + `CIKLookup` | 10-K / 20-F / S-1 |
 
@@ -317,7 +348,7 @@ for r in reports[:3]:
 > ⚠️ Eastmoney PDF API (`/api/security/annpdf`) returns empty response (anti-scraping). CNinfo direct API unstable. Use the following layered fallback strategy.
 
 ```
-Path 1: Sogou Search ({优先})     → "{股票简称} {年份}年报 filetype:pdf"
+Path 1: Google CDP Search ({优先})  → "{股票简称} {年份}年报 filetype:pdf" (Baidu CDP if VPN off)
          ↓ (if no direct PDF link)
 Path 2: Eastmoney PDF API (备选)   → /api/security/annpdf?art_code={code} (may work intermittently)
          ↓ (if empty/403)
@@ -326,20 +357,22 @@ Path 3: CNinfo CDP Browser (兜底)  → CDP navigate to static.cninfo.com.cn fi
 Path 4: Company IR Website (最后)  → 公司官网"投资者关系"页面手动定位
 ```
 
-**Path 1: Sogou mirror search / 搜狗镜像搜索** (preferred first attempt):
+**Path 1: Search-engine mirror search / 搜索引擎镜像查找** (preferred first attempt — Google CDP, or Baidu CDP when VPN is off; Sogou deprecated, see SOG-04):
 
 ```bash
-# Search for annual report PDF mirrors on Chinese web
+# Search for annual report PDF mirrors via Google CDP (VPN on) or Baidu CDP (VPN off)
 STOCK="万华化学"
 YEAR="2025"
 QUERY=$(python3 -c "import urllib.parse; print(urllib.parse.quote('${STOCK} ${YEAR}年报 filetype:pdf'))")
-curl -s "https://www.sogou.com/web?query=$QUERY" \
-  -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" \
-  -L -o /tmp/sogou_pdf.html
+PROXY="http://127.0.0.1:3456"
+T=$(curl -s "$PROXY/new?url=https://www.google.com/search?q=$QUERY&hl=zh-CN" \
+  | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).targetId")
+sleep 5
+curl -s -X POST "$PROXY/eval?target=$T" -d 'document.body?.innerText?.substring(0,4000) || "EMPTY"'
+curl -s "$PROXY/close?target=$T" > /dev/null
 
-# Extract PDF URLs from results
-grep -oP 'href="[^"]*\.pdf[^"]*"' /tmp/sogou_pdf.html | head -5
-# wget each result to check size > 500KB (filter out summary pages)
+# Then visit located PDF URLs directly (from the innerText results above)
+# wget each candidate to check size > 500KB (filter out summary pages)
 ```
 
 **Path 2: Direct download attempt / 直连尝试** (simple fallback):
@@ -472,60 +505,81 @@ filings.save('/tmp/sec_filings')
 
 ---
 
-## Workflow W6: Sogou Enterprise News & Industry Search / 搜狗企业新闻与行业搜索 / Sogou Unternehmens- und Branchensuche
+## Workflow W6: Enterprise News & Industry Search (Google CDP + Baidu CDP) / 企业新闻与行业搜索 / Unternehmens- und Branchensuche
 
 Chinese enterprise news, industry-university cooperation, industry dynamics, policy announcements, company announcements.
 中文企业新闻、产学研合作、行业动态、政策公告、公司公告。
 Chinesische Unternehmensnachrichten, Industrie-Hochschul-Kooperation, Branchendynamik, politische Ankündigungen.
 
-**Key advantage / 核心优势 / Hauptvorteil**: curl direct connection (no CDP/VPN needed). Sogou snippets often contain key information even when the target site is JS-rendered.
-curl 直连 (无需 CDP/VPN)。搜狗摘要常包含关键信息，即使目标网站是 JS 渲染。
-curl-Direktverbindung (kein CDP/VPN nötig). Sogou-Snippets enthalten oft Schlüsselinformationen, selbst wenn die Zielseite JS-gerendert ist.
+> ⚠️ **Sogou is deprecated (SOG-04)**: since 2026-05 Sogou enforces anti-bot CAPTCHA (`antispider.min.js`) on all curl requests. Do NOT use Sogou. The primary path is **Google via CDP browser** (VPN required), with **Baidu via CDP** (direct connection, NO VPN) as first choice for pure-Chinese entity verification.
+
+**Source selection / 源选择 / Quellenauswahl**:
+
+| Query type / 查询类型 | Primary / 首选 | Fallback / 兜底 | Notes / 说明 |
+|------|------|------|------|
+| 🇨🇳 Pure-Chinese entity verification (companies, people, local gov, industry data) / 纯中文实体核实 | **Baidu CDP** (direct, NO VPN) | Bing `curl` | Highest information density for CN entities; don't detour via Google |
+| 🇨🇳 Chinese enterprise/industry news / 中文企业行业动态 | **Google CDP** (VPN) | Bing `curl` (⚠️ tokenization bias) | Google AI Overview often returns structured capacity/revenue data |
+| 🌐 Overseas company/tech / 海外公司技术 | **Google CDP** (VPN) | Bing `curl` | English search quality highest |
+| 🔬 English academic / 英文学术 | Semantic Scholar API → OpenAlex API | GS CDP | Structured JSON, respect S2 1 req/s |
+
+**Google AI Overview is extremely valuable / Google AI 概览价值极高**: for enterprise/industry queries it frequently returns structured capacity, revenue, and competitive-landscape data directly — far more efficient than clicking through results. It does not trigger on every query (GOOG-03).
 
 **Search strategy / 搜索策略 / Suchstrategie**: broad terms → progressively narrow.
-宽泛词 → 逐步收窄。
-Breite Begriffe → schrittweise eingrenzen.
+宽泛词 → 逐步收窄。 e.g. `生物基聚酰胺` → `PA56 凯赛 产能` → `凯赛生物 688065 年报 2025`. Each narrowing round hits more.
+
+**Google search via CDP / Google CDP 搜索** (VPN required):
 
 ```bash
-# STEP 1: Search / 搜索 / Suche
-curl -s "https://www.sogou.com/web?query=URL_ENCODED_QUERY" \
+PROXY="http://127.0.0.1:3456"
+# 1. Encode query + open tab / 编码查询词 + 打开标签页
+QUERY=$(python3 -c "import urllib.parse; print(urllib.parse.quote('搜索关键词'))")
+TARGET=$(curl -s "$PROXY/new?url=https://www.google.com/search?q=$QUERY&hl=zh-CN&num=15" \
+  | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).targetId")
+sleep 5  # wait for render / 等渲染
+
+# 2. Extract — innerText only, NEVER JSON.stringify / 提取——只用 innerText
+curl -s -X POST "$PROXY/eval?target=$TARGET" -d '
+document.body?.innerText?.substring(0, 4000) || "EMPTY"
+'
+
+# 3. Close tab / 关闭标签页
+curl -s "$PROXY/close?target=$TARGET" > /dev/null
+```
+
+**Baidu search via CDP / Baidu CDP 搜索** (direct connection — NO VPN; if system proxy points to a dead VPN, launch Chrome with `--no-proxy-server`):
+
+```bash
+PROXY="http://127.0.0.1:3456"
+QUERY=$(python3 -c "import urllib.parse; print(urllib.parse.quote('搜索关键词'))")
+TARGET=$(curl -s "$PROXY/new?url=https://www.baidu.com/s?wd=$QUERY" \
+  | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).targetId")
+sleep 4
+curl -s -X POST "$PROXY/eval?target=$TARGET" -d '
+document.getElementById("content_left")?.innerText?.substring(0, 4000) || document.body?.innerText?.substring(0, 4000) || "EMPTY"
+'
+curl -s "$PROXY/close?target=$TARGET" > /dev/null
+```
+
+> Note: `defuddle` on Baike pages returning 403 is normal anti-bot — not a signal to escalate to VPN.
+
+**Bing curl fallback / Bing 兜底** (when CDP is unavailable):
+
+```bash
+QUERY=$(python3 -c "import urllib.parse; print(urllib.parse.quote('KEYWORD'))")
+curl -s "https://www.bing.com/search?q=$QUERY" \
   -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" \
-  -L -o /tmp/sogou_result.html
-
-# STEP 2: Extract title + snippet / 提取标题+摘要 / Titel+Snippet extrahieren
-grep -oP '<div class="fz-mid space-txt[^"]*"[^>]*>.*?</div>' /tmp/sogou_result.html \
-  | python3 -c "
-import sys, re
-for line in sys.stdin:
-    text = re.sub(r'<[^>]+>', '', line)
-    text = re.sub(r'&nbsp;', ' ', text)
-    text = re.sub(r'&quot;', chr(34), text)
-    text = re.sub(r'\s+', ' ', text).strip()
-    if len(text) > 20:
-        print(text[:600])
-        print()
-"
-
-# STEP 3 (optional): Full result container with URL & date / 完整结果容器含URL和日期
-grep -oP '<div class="vrwrap".*?</div>\s*</div>\s*<!--STATUS' /tmp/sogou_result.html \
-  | python3 -c "
-import sys, re
-for i, line in enumerate(sys.stdin):
-    text = re.sub(r'<[^>]+>', '', line)
-    text = re.sub(r'\s+', ' ', text).strip()
-    if len(text) > 30:
-        print(f'=== Result {i} ===')
-        print(text[:800])
-        print()
-"
+  -L -o /tmp/bing_result.html
+# ⚠️ Bing tokenizes compound Chinese company names poorly (SOG-01) — acceptable for
+#    overseas content, unreliable for Chinese enterprise names. Prefer CDP paths.
 ```
 
 **Tips / 技巧 / Tipps**:
-- Read snippets first → decide if original page is worth visiting / 先读摘要 → 再决定是否访问原文
+- Read snippets / AI Overview first → decide if original page is worth visiting / 先读摘要 → 再决定是否访问原文
 - Quote full names with `"` for better precision / 全名带引号搜索命中更多
-- `cacheresult_summary` div often has core facts even for JS-rendered sites / 搜狗摘要常包含关键信息
+- Search snippets often carry core facts even when the target site is JS-rendered / 摘要常包含关键信息，即使目标网站是 JS 渲染
+- Corporate partnerships and enterprise news are NOT in academic databases (SOG-02/GOOG-02) — always use this workflow, not W1
 
-**Traps**: SOG-01 (Bing Chinese routing bias), SOG-02 (OpenAlex ≠ enterprise news), SOG-03 (Sogou snippets > JS source pages)
+**Traps**: SOG-01 (Bing Chinese routing bias), SOG-02/GOOG-02 (academic DBs ≠ enterprise news), SOG-04 (Sogou deprecated — antispider), GOOG-01 (DOM selector drift), GOOG-03 (AI Overview not deterministic)
 
 ---
 
@@ -626,7 +680,7 @@ AI + Industry / AI + 产业 / KI + Industrie
 
 **Search methods / 搜索方法 / Suchmethoden**:
 - OpenAlex: `"artificial intelligence" + [domain keyword]` → academic papers
-- W6 Sogou: `[公司名] + AI + [应用场景]` → enterprise AI deployment news
+- W6 Google CDP: `[公司名] + AI + [应用场景]` → enterprise AI deployment news
 - W9 Investment Research → AI startup funding rounds
 
 **Traps**: OA-01 (OpenAlex academic only), SOG-02 (enterprise news not in OpenAlex)
@@ -757,7 +811,7 @@ Multi-Jurisdiktion-Recherche zu Vorschriften und politischen Dokumenten. Deckt C
 
 | Jurisdiction / 法域 | Regulator / 监管机构 | Domain / 域名 | Access / 访问 |
 |------|------|------|:---:|
-| 🇨🇳 China | 生态环境部 MEE | `mee.gov.cn` | Defuddle / Sogou |
+| 🇨🇳 China | 生态环境部 MEE | `mee.gov.cn` | Defuddle / Google CDP |
 | 🇨🇳 China | 国家药监局 NMPA | `nmpa.gov.cn` | Defuddle |
 | 🇨🇳 China | 应急管理部 MEM | `mem.gov.cn` | Defuddle |
 | 🇨🇳 China | 工信部 MIIT | `miit.gov.cn` | Defuddle |
@@ -785,10 +839,9 @@ Multi-Jurisdiktion-Recherche zu Vorschriften und politischen Dokumenten. Deckt C
 # 🇨🇳 China: defuddle for .gov.cn sites / 中国 gov.cn 站点用 defuddle
 defuddle parse "https://www.mee.gov.cn/search?q=KEYWORD" --md
 
-# Fallback: Sogou site-specific search / 兜底: 搜狗站内搜索
-curl -s "https://www.sogou.com/web?query=site:mee.gov.cn+KEYWORD" \
-  -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" \
-  -L -o /tmp/reg_sogou.html
+# Fallback: Google CDP site-specific search / 兜底: Google 站内搜索 (CDP, VPN)
+#   https://www.google.com/search?q=site:mee.gov.cn+KEYWORD  — see W6 for the CDP template
+#   (Baidu CDP `site:mee.gov.cn KEYWORD` works when VPN is off)
 
 # 🇺🇸/🇪🇺: WebFetch or curl via VPN
 curl --proxy socks5h://127.0.0.1:10808 \
@@ -800,7 +853,7 @@ curl --proxy socks5h://127.0.0.1:10808 \
 ```
 
 **Tips / 技巧 / Tipps**:
-- GB standards: search `GB/T XXXXX-YYYY` or `GB XXXXX-YYYY` on CNKI or Sogou
+- GB standards: search `GB/T XXXXX-YYYY` or `GB XXXXX-YYYY` on CNKI or via W6 Google/Baidu CDP
 - Regulation timelines: cross-reference effective dates with company annual report risk disclosures
 - Policy signals: 发改委产业目录 (catalog of encouraged/restricted/eliminated industries) → investment direction
 - Cross-jurisdiction: compare same product's regulatory pathway in US vs EU vs China for market access analysis
@@ -839,7 +892,7 @@ Supply Chain Map / 产业链图谱 / Lieferkettenkarte
 
 | Layer / 层级 | Source / 源 | Method / 方法 |
 |------|------|------|
-| Raw material pricing / 原料价格 | 生意社 (100ppi.com), 卓创资讯, ICIS | Defuddle / Sogou |
+| Raw material pricing / 原料价格 | 生意社 (100ppi.com), 卓创资讯, ICIS | Defuddle / Google CDP |
 | Supplier identification / 供应商识别 | Company annual reports (W4), industry association reports | PyMuPDF + keyword extraction |
 | Production capacity / 产能 | Annual reports (W4), news (W6), industry yearbooks | Cross-validation |
 | Trade flows / 贸易流向 | UN Comtrade, China Customs, ITC Trade Map | `curl` API / CSV download |
@@ -853,10 +906,8 @@ Supply Chain Map / 产业链图谱 / Lieferkettenkarte
 curl -s "https://comtrade.un.org/api/get?max=20&type=C&freq=A&px=HS&ps=2024&r=156&p=all&rg=2&cc=AG2" \
   -o /tmp/comtrade_china_imports.json
 
-# China Customs HS code lookup via Sogou / 海关HS编码查询
-curl -s "https://www.sogou.com/web?query=HS%E7%BC%96%E7%A0%81+PRODUCT_NAME+%E8%BF%9B%E5%8F%A3" \
-  -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" \
-  -L -o /tmp/hs_code_sogou.html
+# China Customs HS code lookup / 海关HS编码查询 — via W6 search (Baidu CDP direct, or Google CDP):
+#   query: "HS编码 PRODUCT_NAME 进口"  →  see W6 for the CDP template
 ```
 
 **Annual report supply chain extraction / 年报产业链提取**:
@@ -920,7 +971,7 @@ Industriecluster-Verteilung, Parkpolitikvergleich, Infrastrukturanalyse, Standor
 | 🇨🇳 China | Zhangjiang Pharma Valley / 张江药谷 | Biopharma | Innovation drug R&D cluster, MNC R&D centers, 400+ biotech companies |
 
 **Search methods / 搜索方法 / Suchmethoden**:
-- W6 Sogou: `[园区名] + 政策/入驻/产能` → domestic park info
+- W6 Google CDP: `[园区名] + 政策/入驻/产能` → domestic park info
 - W10 Government/development zone official sites → policy documents
 - OpenAlex: `"industrial park" + [industry]` → academic research (park efficiency / environmental impact)
 - Google: `"[park name]" site:gov` → official policy files (VPN required)
@@ -931,6 +982,9 @@ Industriecluster-Verteilung, Parkpolitikvergleich, Infrastrukturanalyse, Standor
 ---
 
 ## Validated Scenarios / 已验证场景 / Validierte Szenarien
+
+> ℹ️ Scenarios executed before v0.4.0 used the legacy Sogou-based W6. Sogou is now deprecated (SOG-04) — current W6 uses Google CDP / Baidu CDP. The scenario records are kept as historical validation.
+> v0.4.0 之前的场景使用旧版搜狗 W6 执行；现 W6 已切换 Google CDP / Baidu CDP，场景记录作为历史验证保留。
 
 | # | Scenario / 场景 / Szenario | Dimensions / 维度 / Dimensionen | Data / 数据量 / Daten |
 |---|------|------|:---:|
@@ -1041,9 +1095,9 @@ Direction 10 / 方向10: Cosmetics Ingredients / 化妆品原料
 
 ## Traps Quick-Ref / 陷阱速查 / Fallen-Schnellreferenz
 
-**53** cataloged traps across 16 categories.
-**53** 个已知陷阱 (16类)。
-**53** katalogisierte Fallen in 16 Kategorien.
+**59** cataloged traps across 18 categories.
+**59** 个已知陷阱 (18类)。
+**59** katalogisierte Fallen in 18 Kategorien.
 
 | # | Trap / 陷阱 / Falle | Impact / 影响 / Auswirkung |
 |---|------|------|
@@ -1065,16 +1119,16 @@ Full catalog / 完整目录 / Vollständiger Katalog: [[traps-catalog]]
 |------|------|
 | 📚 Literature / 文献 / Literatur | OpenAlex + Google Scholar + CNKI (three-source dedup) |
 | 📄 Industrial PDFs / 工业PDF / Industrielle PDFs | PyMuPDF (annual reports / patents) |
-| 🏭 Market/Capacity / 市场/产能 / Markt/Kapazität | W6 Sogou + defuddle + WebSearch + CNKI |
+| 🏭 Market/Capacity / 市场/产能 / Markt/Kapazität | W6 Google CDP + Baidu CDP + defuddle + CNKI |
 | 🔬 Patents / 专利 / Patente | Google Patents + CNKI patent database |
 | 📏 Standards/Regulations / 标准/法规 / Normen | GB/T, ISO, EU, China plastic ban, FDA/EMA |
 | 🔗 Supply Chain / 产业链 / Lieferkette | Industry reports + trade associations + annual reports |
-| 🤖 AI+Industry / AI+产业 / KI+Industrie | OpenAlex + GS + W6 Sogou + W9 Investment (all industries) |
+| 🤖 AI+Industry / AI+产业 / KI+Industrie | OpenAlex + GS + W6 Google CDP + W9 Investment (all industries) |
 | 🧬 Biopharma / 生物制药 / Biopharma | OpenAlex + GS + CNKI (CHO/purification/AI/CGT/CDMO) |
-| 💰 Investment / 投资分析 / Investment | W6 Sogou + AKShare + HKEX Scrape + SEC EDGAR + PyMuPDF |
-| 📋 Regulatory / 法规政策 / Regulierung | National regulators + defuddle + CDP + W6 Sogou |
-| 🏗️ Industrial Clusters / 产业聚集区 / Industriecluster | W6 Sogou + W10 Policy + Annual Reports + Government Sites |
-| 🗺️ Enterprise News / 企业新闻 / Unternehmensnachrichten | W6 Sogou curl (Chinese) + WebSearch (English) |
+| 💰 Investment / 投资分析 / Investment | W6 Google CDP + AKShare + HKEX Scrape + SEC EDGAR + PyMuPDF |
+| 📋 Regulatory / 法规政策 / Regulierung | National regulators + defuddle + CDP + W6 Google CDP |
+| 🏗️ Industrial Clusters / 产业聚集区 / Industriecluster | W6 Google CDP + W10 Policy + Annual Reports + Government Sites |
+| 🗺️ Enterprise News / 企业新闻 / Unternehmensnachrichten | W6 Google CDP (Chinese) + Baidu CDP (CN entity verification) + WebSearch (English) |
 
 ---
 
@@ -1082,7 +1136,7 @@ Full catalog / 完整目录 / Vollständiger Katalog: [[traps-catalog]]
 
 | File / 文件 / Datei | Content / 内容 / Inhalt |
 |------|------|
-| [[traps-catalog]] | 53 cataloged traps (16 categories) / 53个已知陷阱 / 53 Fallen |
+| [[traps-catalog]] | 59 cataloged traps (18 categories) / 59个已知陷阱 / 59 Fallen |
 | [[cnki-kns8-selectors]] | CNKI KNS8 DOM selectors / CNKI KNS8 DOM 选择器 / CNKI KNS8 DOM-Selektoren |
 | [[scholar-chinese-citations]] | GS Chinese citation extraction / GS 中文引用提取 / GS Chinesische Zitationsextraktion |
 | [[windows-utf8-fix]] | Windows UTF-8 permanent fix / Windows UTF-8 根治 / Windows UTF-8 permanente Lösung |
@@ -1092,5 +1146,5 @@ Full catalog / 完整目录 / Vollständiger Katalog: [[traps-catalog]]
 
 ---
 
-*synthon v0.3.0 · Built on academic-search · 12 workflows across 4 groups: Literature · PDF · Enterprise · Investment & Strategy*
+*synthon v0.4.0 · Built on academic-search · 12 workflows across 4 groups: Literature · PDF · Enterprise · Investment & Strategy*
 *化工 / 材料 / 生物制药 / 能源 / 产业链 / 投资 / 法规 / 产业园区 · Chemical / Materials / Biopharma / Energy / Supply Chain / Investment / Regulations / Clusters*

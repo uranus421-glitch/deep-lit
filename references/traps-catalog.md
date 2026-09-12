@@ -1,6 +1,6 @@
 # Traps Catalog — 已知陷阱完全目录
 
-> 53 trapped & documented pitfalls from real-world chemical/materials industry research.
+> 59 trapped & documented pitfalls from real-world chemical/materials industry research.
 > Each trap includes: platform, symptom, root cause, and fix.
 
 ---
@@ -185,6 +185,11 @@
 - **Root cause**: `WebFetch` uses direct connection, ignores system proxy.
 - **Fix**: Use `curl --proxy socks5h://127.0.0.1:10808` for VPN-required URLs instead of `WebFetch`.
 
+### NET-03: Dead system proxy breaks CDP direct connections
+- **Symptom**: CDP Chrome cannot reach direct-connection sites (Baidu, CNKI) even though VPN is off.
+- **Root cause**: The OS system proxy still points to a stopped VPN client, so Chrome routes direct traffic into a dead proxy.
+- **Fix**: Launch the CDP Chrome instance with `--no-proxy-server` (plus an isolated `--user-data-dir`) for direct-connection sessions.
+
 ---
 
 ## General Workflow (2 traps)
@@ -201,22 +206,55 @@
 
 ---
 
-## Sogou / Chinese Enterprise Search (3 traps)
+## Sogou / Chinese Enterprise Search (4 traps)
 
 ### SOG-01: Bing Chinese routing bias
 - **Symptom**: Bing search for Chinese company names returns Japanese travel or unrelated foreign-language results.
-- **Root cause**: Bing tokenizes Chinese company names as city + other terms, and its international routing steers toward non-Chinese content.
-- **Fix**: Always use Sogou for Chinese enterprise/industry search. Bing only as fallback for overseas sites.
+- **Root cause**: Bing tokenizes Chinese company names as city + other terms (compound names get split, e.g. a two-char brand becomes a dictionary lookup), and its international routing steers toward non-Chinese content.
+- **Fix**: Use Google CDP for Chinese enterprise/industry search, Baidu CDP (direct, NO VPN) for pure-Chinese entity verification. Bing only as fallback for overseas sites.
 
 ### SOG-02: OpenAlex doesn't cover enterprise news
 - **Symptom**: Search for company-university cooperation news returns 0 results on OpenAlex.
 - **Root cause**: OpenAlex only indexes academic publications, not business news, company announcements, or industry-university cooperation reports.
-- **Fix**: Corporate partnerships and enterprise news → W6 (Sogou). Academic literature → W1 (OpenAlex). These are different sources for different content types.
+- **Fix**: Corporate partnerships and enterprise news → W6 (Google CDP / Baidu CDP). Academic literature → W1 (OpenAlex). These are different sources for different content types.
 
-### SOG-03: Sogou snippets > JS-rendered source pages
+### SOG-03: Search snippets > JS-rendered source pages
 - **Symptom**: `curl` cannot get full text from target website (JS-rendered SPA).
 - **Root cause**: Many Chinese industry websites are SPAs / JS-rendered; curl only retrieves the HTML skeleton.
-- **Fix**: The Sogou `cacheresult_summary` div usually contains the article's key information. Don't give up just because the source page is unreachable — the snippet is often sufficient.
+- **Fix**: Search-engine snippets (and Google AI Overview) usually contain the article's key information. Don't give up just because the source page is unreachable — the snippet is often sufficient. (Historically observed on Sogou's `cacheresult_summary` div; Sogou itself is now deprecated, see SOG-04.)
+
+### SOG-04: Sogou deprecated — full anti-bot CAPTCHA
+- **Symptom**: curl requests to `sogou.com/web` return a JS challenge page (`antispider.min.js`) instead of results.
+- **Root cause**: Since 2026-05 Sogou enforces anti-bot verification on non-browser traffic; the curl-based W6 path is dead.
+- **Fix**: Do NOT use Sogou. Migrate to Google CDP (VPN required) as the primary Chinese enterprise search path, Baidu CDP (direct, NO VPN) for pure-Chinese entity verification, Bing curl only as last-resort fallback.
+
+---
+
+## Google CDP Search (3 traps)
+
+### GOOG-01: DOM selectors drift
+- **Symptom**: A previously working `querySelector` for Google results returns null.
+- **Root cause**: Google frequently changes result-page DOM structure and class names.
+- **Fix**: Prefer `document.body?.innerText` (structure-agnostic plain text) over CSS selectors; parse on the host side in Python.
+
+### GOOG-02: Academic databases ≠ enterprise news
+- **Symptom**: Company cooperation / capacity news queries return 0 in OpenAlex or Semantic Scholar.
+- **Root cause**: Academic indexes don't cover business news.
+- **Fix**: Same as SOG-02 — enterprise queries go to W6 (Google CDP), never to academic sources.
+
+### GOOG-03: AI Overview not deterministic
+- **Symptom**: The same query sometimes shows a Google AI Overview block, sometimes not.
+- **Root cause**: AI Overview triggering depends on query phrasing, locale, and Google's server-side rollout.
+- **Fix**: Don't rely on its presence; when it appears, mine it first (often structured capacity/revenue/landscape data). Re-phrasing the query can trigger it.
+
+---
+
+## Semantic Scholar (1 trap)
+
+### S2-01: 1 req/s cumulative rate limit across ALL endpoints
+- **Symptom**: HTTP 429 after sending parallel or rapid-fire requests to any combination of S2 endpoints (search, paper, citations, authors).
+- **Root cause**: The entire S2 API shares a single 1 request/second quota per key/IP; one violation resets the session budget.
+- **Fix**: Strictly serial requests with ≥2 s spacing; prefer `/paper/batch` to replace N calls with 1; on 429 wait ≥15 s before retrying. Never `curl ... & curl ... & wait`.
 
 ---
 
@@ -258,7 +296,7 @@
 ### REG-01: Chinese government sites are JS-rendered
 - **Symptom**: `curl` or `WebFetch` returns empty body or spinner placeholder from `.gov.cn` sites.
 - **Root cause**: Many Chinese government portals are SPAs built with React/Vue, requiring JS execution.
-- **Fix**: Use `defuddle` for Chinese government sites (it handles JS rendering). For stubborn sites, fall back to Sogou search with `site:gov.cn` prefix for cached content.
+- **Fix**: Use `defuddle` for Chinese government sites (it handles JS rendering). For stubborn sites, fall back to Google/Baidu CDP search with `site:gov.cn` prefix for cached content.
 
 ### REG-02: Policy documents are PDFs — not HTML
 - **Symptom**: Search results link to `.pdf` files that can't be parsed by text-based tools.
@@ -320,7 +358,7 @@
 ### W5b-01: CNinfo API unstable — use Eastmoney fallback
 - **Symptom**: AKShare `stock_zh_a_disclosure_report_cninfo()` returns KeyError or HTTP 500. CNinfo AJAX endpoint returns `{"error":"系统异常"}`.
 - **Root cause**: CNinfo frequently changes internal API endpoints and adds anti-scraping measures. AKShare may lag behind CNinfo changes.
-- **Fix**: Use Eastmoney API (`np-anotice-stock.eastmoney.com/api/security/ann`) as the primary listing source. For PDF download, use multi-path fallback: Sogou search `"{stock} {year}年报 filetype:pdf"` → Eastmoney annpdf API (may return empty) → CNinfo CDP browser → company IR website.
+- **Fix**: Use Eastmoney API (`np-anotice-stock.eastmoney.com/api/security/ann`) as the primary listing source. For PDF download, use multi-path fallback: Google/Baidu CDP search `"{stock} {year}年报 filetype:pdf"` → Eastmoney annpdf API (may return empty) → CNinfo CDP browser → company IR website.
 
 ### W5b-02: HKEX披露易 is JS-rendered — CDP required
 - **Symptom**: `curl` or `requests.get()` returns HTML skeleton with no report links. BeautifulSoup finds 0 PDF URLs.

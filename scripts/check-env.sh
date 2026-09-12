@@ -15,7 +15,7 @@ YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
 
 echo "========================================"
-echo " synthon v0.3.0 Environment Check"
+echo " synthon v0.4.0 Environment Check"
 echo "========================================"
 
 FAILURES=0
@@ -133,7 +133,7 @@ fi
 echo ""
 echo "========================================"
 if [ $FAILURES -eq 0 ]; then
-    echo -e "${GREEN}All critical checks passed. synthon v0.3.0 is ready.${NC}"
+    echo -e "${GREEN}All critical checks passed. synthon v0.4.0 is ready.${NC}"
 else
     echo -e "${RED}${FAILURES} critical failure(s) found.${NC}"
     echo "Please fix the above issues before using synthon."

@@ -4,7 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Claude Code Skill](https://img.shields.io/badge/Claude%20Code-Skill-blue)](https://claude.ai)
-[![Version](https://img.shields.io/badge/version-0.3.0-green)]()
+[![Version](https://img.shields.io/badge/version-0.4.0-green)]()
 
 [中文](README.md) | [English](README.en.md)
 
@@ -22,14 +22,14 @@ synthon ist die Industrie-Intelligence-Schicht auf Basis von [academic-search](h
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│                    synthon v0.3.0                        │
+│                    synthon v0.4.0                        │
 │          Industrie-Intelligence-Schicht                   │
 │                                                         │
 │  W1-W3     W4-W5    W6-W8        W9-W12                │
 │  Literatur PDF      Unternehmens Investment             │
 │  Suche     Pipeline Intelligence Research               │
 │  ───────   ────────  ───────────  ────────────          │
-│  OpenAlex  PyMuPDF   Sogou        AKShare               │
+│  OpenAlex  PyMuPDF   Google CDP   AKShare               │
 │  GS CDP    Dedup     Patente      SEC EDGAR             │
 │  CNKI CDP  Scraping  KI+Industrie Lieferkette           │
 │                      (7 Domänen)  Vorschriften          │
@@ -85,7 +85,7 @@ Einfach Claude Code fragen — synthon aktiviert sich automatisch:
 | W4 | **PyMuPDF** | Geschäftsbericht-/Patent-Volltextextraktion, 500+ Seiten |
 | W5 | **Merge & Dedup** | Drei-Quellen-Abgleich (DOI > Titel > Titel+Jahr) |
 | W5b | **Geschäftsbericht-Scraping** | A-Aktien (Eastmoney) / HKEX / SEC EDGAR Batch-Download, 4-Pfad-Fallback |
-| W6 | **Sogou Unternehmenssuche** | Chinesische Unternehmensnachrichten, Branchendynamik, Uni-Kooperationen |
+| W6 | **Unternehmenssuche (Google/Baidu CDP)** | Chinesische Unternehmensnachrichten, Branchendynamik, Uni-Kooperationen via CDP-Browser |
 | W7 | **Patentrecherche** | Google Patents CDP + CNKI-Patentdatenbank |
 | W8 | **KI + Industrie** | 7 Subdomänen: Materialien · Pharma · Chemie · Energie · Landwirtschaft · Kosmetik · Investment |
 
@@ -108,10 +108,10 @@ Einfach Claude Code fragen — synthon aktiviert sich automatisch:
 |------|------|:---:|
 | 📚 Wissenschaftliche Literatur | OpenAlex + GS + CNKI → 3-Quellen-Dedup | ✅ 19 Szenarien |
 | 📄 Industrielle PDFs | PyMuPDF → strukturierte Finanzdaten | ✅ 2 Geschäftsberichte |
-| 🏭 Markt & Kapazität | Sogou + Geschäftsberichte + Regierungsseiten | ✅ 3 Unternehmen |
+| 🏭 Markt & Kapazität | Google CDP + Geschäftsberichte + Regierungsseiten | ✅ 3 Unternehmen |
 | 🔬 Patente | Google Patents CDP + CNKI-Patentdatenbank | ✅ W7-Pipeline |
 | 📏 Normen & Vorschriften | 10 Regulierungsbehörden × 6 Domänenmatrizen | ✅ W10-Pipeline |
-| 🔗 Lieferkette | UN Comtrade + Sogou + Geschäftsberichte | ✅ PU-Harz-Kette |
+| 🔗 Lieferkette | UN Comtrade + Google CDP + Geschäftsberichte | ✅ PU-Harz-Kette |
 | 🤖 KI + Industrie | 7 Subdomänen in allen Branchen | ✅ W8-Pipeline |
 | 💰 Investment | AKShare + SEC EDGAR + HKEX CDP | ✅ 3 A-Aktien-Unternehmen |
 | 🏗️ Industriecluster | 13 Parks in 7 Ländern | ✅ W12-Referenztabelle |
@@ -130,7 +130,7 @@ Jeder Workflow gegen reale Daten validiert:
 | 5 | PHA-Branchenpanorama | 85 Treffer | Literatur + Markt + Abbaunormen |
 | 6 | KI + Polymer-Materialdesign | 291 Treffer | Branchenübergreifendes ML-Frontier-Mapping |
 | 11 | Biopharma-Branchenpanorama | 41 Arbeiten | CHO/Reinigung/CGT/CDMO |
-| 14 | Sogou-Unternehmenssuche | 3 Unternehmen | Chinesische Unternehmensnachrichten-Pipeline |
+| 14 | Unternehmenssuche (Google/Baidu CDP) | 3 Unternehmen | Chinesische Unternehmensnachrichten-Pipeline |
 | 17 | Festkörperbatterie-Landschaft | Lit + Nachrichten | Akademische + Industrie-Kreuzvalidierung |
 | 18 | Alternative-Protein-Markt | Akademisch + Investment | Food-Tech-Mehrdimensionalität |
 | 19 | Aktivpeptid-Kosmetik-Rohstoffe | Lit + Unternehmen | Kosmetik-Rohstoff-Pipeline |
@@ -141,7 +141,7 @@ Alle 19 validierten Szenarien: [SKILL.md](SKILL.md).
 
 ## Fallen & Fallstricke
 
-53 dokumentierte Fallen in 16 Kategorien — jede mit Ursache und Lösung. Industrieforschung scheitert auf vorhersehbare Weise. Diese haben wir bereits dokumentiert und gelöst:
+59 dokumentierte Fallen in 18 Kategorien — jede mit Ursache und Lösung. Industrieforschung scheitert auf vorhersehbare Weise. Diese haben wir bereits dokumentiert und gelöst:
 
 | Häufigste Fallen |
 |------|
@@ -150,7 +150,8 @@ Alle 19 validierten Szenarien: [SKILL.md](SKILL.md).
 | CNKI + VPN = HTTP 418 (nur Direktverbindung) |
 | AKShare-Spaltennamen ändern sich zwischen Versionen |
 | Eastmoney PDF API liefert leere Antwort (Multi-Pfad-Fallback) |
-| Sogou CSS-Selektor-Klassen-Varianten |
+| Sogou veraltet — Anti-Bot-CAPTCHA (Google/Baidu CDP verwenden) |
+| Semantic Scholar 1 Anfrage/s kumulativ (seriell + Batch-API) |
 
 Vollständiger Katalog → [traps-catalog.md](references/traps-catalog.md)
 
@@ -189,8 +190,10 @@ bash ~/.claude/skills/synthon/scripts/check-env.sh
 | Quelle | Zugriff aus China | Methode |
 |--------|:---:|------|
 | OpenAlex | ✅ Direkt | `curl` REST API |
-| Sogou | ✅ Direkt | `curl` HTML-Extraktion |
+| Semantic Scholar | ✅ Direkt | `curl` REST API (1 Anfrage/s hartes Limit) |
+| Baidu | ✅ Direkt (**KEIN VPN!**) | CDP-Browser |
 | CNKI | ✅ Direkt (**KEIN VPN!**) | CDP-Browser |
+| Google Suche | 🚧 VPN erforderlich | CDP-Browser |
 | Google Scholar | 🚧 VPN erforderlich | CDP-Browser + Proxy |
 | Google Patents | 🚧 VPN erforderlich | CDP-Browser + Proxy |
 | SEC EDGAR | 🚧 VPN erforderlich | `secedgar`-Bibliothek |
@@ -204,7 +207,7 @@ bash ~/.claude/skills/synthon/scripts/check-env.sh
 |------|------|
 | [academic-search](https://github.com/coeus-io/academic-search) | CDP-Infrastruktur, auf der dieser Skill aufbaut |
 | [SKILL.md](SKILL.md) | Vollständige Skill-Definition & Workflow-Referenz |
-| [traps-catalog.md](references/traps-catalog.md) | 53 dokumentierte Fallen (16 Kategorien) |
+| [traps-catalog.md](references/traps-catalog.md) | 59 dokumentierte Fallen (18 Kategorien) |
 
 ---
 
@@ -214,4 +217,4 @@ MIT — [LICENSE](LICENSE)
 
 ---
 
-*synthon v0.3.0 · Aufgebaut auf academic-search · Chemie / Materialien / Biopharma / Lieferkette / Investment — 12-Dimensionen Industrie-Tiefenforschungs-Engine*
+*synthon v0.4.0 · Aufgebaut auf academic-search · Chemie / Materialien / Biopharma / Lieferkette / Investment — 12-Dimensionen Industrie-Tiefenforschungs-Engine*

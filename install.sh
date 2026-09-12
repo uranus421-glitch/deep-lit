@@ -11,7 +11,7 @@ RED='\033[0;31m'
 NC='\033[0m'
 
 echo "========================================"
-echo " synthon v0.3.0 Installer"
+echo " synthon v0.4.0 Installer"
 echo "========================================"
 echo ""
 
@@ -60,7 +60,7 @@ fi
 
 echo ""
 echo "========================================"
-echo -e "${GREEN} synthon v0.3.0 installation complete!${NC}"
+echo -e "${GREEN} synthon v0.4.0 installation complete!${NC}"
 echo ""
 echo "Quick test: ask Claude '化工产业研究' or"
 echo "'search OpenAlex for bio-based polyamide' or"
